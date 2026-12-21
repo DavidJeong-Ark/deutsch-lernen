@@ -536,7 +536,7 @@
   function applyHides() {
     const m = $('#main');
     if (!m) return;
-    ['ph', 'ko', 'sl', 'st', 'vko', 'veko'].forEach(k => {
+    ['ph', 'ipa', 'ko', 'sl', 'st', 'vko', 'veko'].forEach(k => {
       const on = S.hide.includes(k);
       const cls = k === 'vko' ? 'mask-ko' : k === 'veko' ? 'mask-eko' : 'hide-' + k;
       m.classList.toggle(cls, on);
@@ -738,7 +738,7 @@
     const toggleHtml = `
       <div class="tg">
         <button data-h="ko">한국어 해석</button>
-        ${D.has_phonetics ? '<button data-h="ph">한글 발음</button>' : ''}
+        ${D.has_phonetics ? '<button data-h="ipa">IPA 발음기호</button><button data-h="ph">한글 발음</button>' : ''}
         <button data-h="sl">끊어읽기 /</button>
         <button data-h="st">강세 굵게</button>
       </div>
@@ -749,12 +749,13 @@
     if (D.pronunciation) {
       const pronItems = D.pronunciation.map(r => `
         <li>
-          <div><div class="pron-g">${esc(r.g)}</div><div class="pron-ko">${esc(r.ko)}</div></div>
+          <div><div class="pron-g">${esc(r.g)}</div>${r.ipa ? `<div class="pron-ipa-tag">${esc(r.ipa)}</div>` : ''}<div class="pron-ko">${esc(r.ko)}</div></div>
           <div>
             <p class="pron-tip">${esc(r.tip)}</p>
             <div class="pron-exs">${r.ex.map(e => { const pm = D.pron_mp3?.[e[0]] || ''; return `
               <span>
                 <button class="say-chip" data-say="${esc(e[0])}" data-mp3="${esc(pm)}">${genderArticleWord(e[0])}${pm ? '<i class="mp3-dot" title="ElevenLabs v4 MP3"></i>' : ''}</button>
+                ${e[3] ? `<span class="pron-ipa">${esc(e[3])}</span>` : ''}
                 <span class="pron-ph">${esc(e[1])}</span>
                 <span class="pron-m">${esc(e[2])}</span>
               </span>
@@ -766,7 +767,7 @@
       const timeItems = D.times.map(t => { const pm = D.pron_mp3?.[t[0]] || ''; return `
         <div>
           <button class="say-chip" data-say="${esc(t[0])}" data-mp3="${esc(pm)}">${genderArticleWord(t[0])}${pm ? '<i class="mp3-dot" title="ElevenLabs v4 MP3"></i>' : ''}</button><br>
-          <span class="pron-ph">${esc(t[1])}</span> <span class="pron-m">${esc(t[2])}</span>
+          ${t[3] ? `<span class="pron-ipa">${esc(t[3])}</span><br>` : ''}<span class="pron-ph">${esc(t[1])}</span> <span class="pron-m">${esc(t[2])}</span>
         </div>
       `; }).join('');
 
@@ -785,6 +786,17 @@
         <section id="sec-sound">
           <h2>발음 한눈에 보기</h2>
           <p class="lead">독일어는 철자 그대로 읽는 정직한 언어입니다. 낱말을 누르면 바로 소리가 납니다.</p>
+          <div class="ipa-bar">
+            <span><code>ˈ</code> 뒤 음절 강세</span>
+            <span><code>ː</code> 모음 길게</span>
+            <span><code>[ç]</code> 입천장 ch (ich)</span>
+            <span><code>[x]</code> 목 안쪽 ch (Nacht)</span>
+            <span><code>[ʃ]</code> sch·sp·st</span>
+            <span><code>[ə]</code> 끝 -e</span>
+            <span><code>[ɐ]</code> 끝 -er</span>
+            <span><code>[øː/œ]</code> ö</span>
+            <span><code>[yː/ʏ]</code> ü</span>
+          </div>
           <ul class="pron-grid">${pronItems}</ul>
           <h3>하루의 시간</h3>
           <div class="time-grid">${timeItems}</div>
