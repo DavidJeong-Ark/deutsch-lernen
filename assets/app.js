@@ -11,9 +11,9 @@
   /* ── Persistent State ── */
   const STORE_KEY = 'deutsch-lernen-v1';
   const DEF_STATE = {
-    v: 1,
+    v: 2,
     theme: 'auto',
-    rate: 0.85,
+    rate: 1.00,
     cnt: 0,       // 0=무한, 1/3/5/10
     gap: 'len',   // '0'|'0.5'|'1'|'2'|'len'
     rep: 3,       // 전체 따라 읽기 시 문장당 반복
@@ -36,6 +36,13 @@
       srs: raw.srs || {},
       log: raw.log || {},
     };
+    // One-time migration: ElevenLabs v4 MP3s are natively recorded at learner speed (0.85x),
+    // so reset old saved 0.85 rate to pristine 1.00x (zero browser time-stretching distortion)
+    if (!raw.v || raw.v < 2) {
+      S.v = 2;
+      S.rate = 1.00;
+      localStorage.setItem(STORE_KEY, JSON.stringify(S));
+    }
   } catch {}
   const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch {} };
   const addSpoken = (n = 1) => { const d = String(todayDay()); S.log[d] = (S.log[d] || 0) + n; save(); };
@@ -211,9 +218,9 @@
         <button class="adj" id="p-fast" aria-label="빠르게">+</button>
         <span id="p-rv">${S.rate.toFixed(2)}배</span>
         <div class="sp-presets">
-          <button data-sp="0.75">0.75×</button>
           <button data-sp="0.85">0.85×</button>
           <button data-sp="1.00">1.00×</button>
+          <button data-sp="1.15">1.15×</button>
         </div>
       </div>
       <div id="p-opt" hidden>
@@ -425,7 +432,7 @@
       if (cur.text2 && S.vread === 'both') {
         await new Promise(r => { gapTimer = setTimeout(r, 380); });
         if (myTok !== tok || !p.on || p !== PL) return;
-        const r2 = await playOneSpeech(cur.text2, '', S.rate);
+        const r2 = await playOneSpeech(cur.text2, cur.mp3_2 || '', S.rate);
         if (myTok !== tok || !p.on || p !== PL) return;
         totalDur += r2.dur;
       }
@@ -589,7 +596,7 @@
           <div class="btitle">${esc(b.title_ko)}</div>
           <div class="bsub">${esc(b.subtitle_de)}</div>
         </div>
-        <div class="bmeta">${fmtNum(b.count)}단어 · ${b.themes}주제<span class="bprog">${fmtNum(done)}/${fmtNum(b.count)} 체크</span></div>
+        <div class="bmeta">${fmtNum(b.count)}단어 · ${b.mp3_count ? `원어민 MP3 ${fmtNum(b.mp3_count)}곡` : `${b.themes}주제`}<span class="bprog">${fmtNum(done)}/${fmtNum(b.count)} 체크</span></div>
       </a></li>`;
     }).join('');
 
@@ -601,7 +608,7 @@
         <div class="s4"><b>${fmtNum(dueCnt)}</b><span>오늘 SRS 복습 카드</span></div>
       </div>
 
-      <h2>낭독 패턴 시리즈 <small style="font-size:14px;color:var(--mu);font-weight:400">· 4권 70패턴 · 원어민 MP3 486곡</small></h2>
+      <h2>낭독 패턴 시리즈 <small style="font-size:14px;color:var(--mu);font-weight:400">· 4권 70패턴 · 원어민 MP3 ${fmtNum(CAT.patterns.reduce((s, b) => s + (b.mp3_count || 0), 0))}곡</small></h2>
       <p class="lead">번호 버튼을 누르면 그 문장만 원하는 속도(0.50~1.50배)와 간격으로 무한 반복합니다. 입에 붙을 때까지 듣고 따라 읽으세요.</p>
       <div class="btns"><a class="btn go" href="roadmap.html">70패턴 전체 로드맵 · 체크표 보기</a><a class="btn" href="vol0-starter.html">0권 발음 · 첫 10패턴 시작</a></div>
       <ul class="book-list">${patRows}</ul>
@@ -745,23 +752,23 @@
           <div><div class="pron-g">${esc(r.g)}</div><div class="pron-ko">${esc(r.ko)}</div></div>
           <div>
             <p class="pron-tip">${esc(r.tip)}</p>
-            <div class="pron-exs">${r.ex.map(e => `
+            <div class="pron-exs">${r.ex.map(e => { const pm = D.pron_mp3?.[e[0]] || ''; return `
               <span>
-                <button class="say-chip" data-say="${esc(e[0])}">${genderArticleWord(e[0])}</button>
+                <button class="say-chip" data-say="${esc(e[0])}" data-mp3="${esc(pm)}">${genderArticleWord(e[0])}${pm ? '<i class="mp3-dot" title="ElevenLabs v4 MP3"></i>' : ''}</button>
                 <span class="pron-ph">${esc(e[1])}</span>
                 <span class="pron-m">${esc(e[2])}</span>
               </span>
-            `).join('')}</div>
+            `; }).join('')}</div>
           </div>
         </li>
       `).join('');
 
-      const timeItems = D.times.map(t => `
+      const timeItems = D.times.map(t => { const pm = D.pron_mp3?.[t[0]] || ''; return `
         <div>
-          <button class="say-chip" data-say="${esc(t[0])}">${genderArticleWord(t[0])}</button><br>
+          <button class="say-chip" data-say="${esc(t[0])}" data-mp3="${esc(pm)}">${genderArticleWord(t[0])}${pm ? '<i class="mp3-dot" title="ElevenLabs v4 MP3"></i>' : ''}</button><br>
           <span class="pron-ph">${esc(t[1])}</span> <span class="pron-m">${esc(t[2])}</span>
         </div>
-      `).join('');
+      `; }).join('');
 
       const genSec = (cls, title, arr) => `
         <div class="gen-sec ${cls}">
@@ -840,7 +847,7 @@
           <div class="qa-row" id="qa-${p.id}-${qi}">
             <button class="num" data-qa-loop="${p.id}" data-qi="${qi}" aria-pressed="false" aria-label="대화 ${qi + 1}번 반복">${q.spk}</button>
             <div>
-              <div class="qa-de" data-say="${esc(q.spoken)}"><span class="qa-spk ${q.spk === 'B' ? 'b' : ''}">${q.spk}</span>${q.de_html}</div>
+              <div class="qa-de" data-say="${esc(q.spoken)}" data-mp3="${esc(q.mp3 || '')}"><span class="qa-spk ${q.spk === 'B' ? 'b' : ''}">${q.spk}</span>${q.de_html}${q.mp3 ? '<i class="mp3-dot" title="ElevenLabs v4 MP3"></i>' : ''}</div>
               ${q.ko ? `<span class="qa-ko">${esc(q.ko)}${q.ph ? `<span class="qa-ph">[${esc(q.ph)}]</span>` : ''}</span>` : ''}
             </div>
           </div>
@@ -957,7 +964,7 @@
         id: `qa-${pid}-${qi}`,
         label: `${pid} Q&A · ${q.spk}`,
         text: q.spoken,
-        mp3: '',
+        mp3: q.mp3 || '',
         rowId: `qa-${pid}-${qi}`,
       }));
     };
@@ -1173,7 +1180,8 @@
         label: `#${e.seq} 세트`,
         text: e.shw,
         text2: e.ex || '',
-        mp3: '',
+        mp3: e.hm || '',
+        mp3_2: e.em || '',
         rowId: `vrow-${idx}`,
       }));
       const wordTracks = slice.map((e, idx) => ({
@@ -1181,7 +1189,7 @@
         label: `#${e.seq} 단어`,
         text: e.shw,
         text2: '',
-        mp3: '',
+        mp3: e.hm || '',
         rowId: `vrow-${idx}`,
         lineId: `vhw-${idx}`,
       }));
@@ -1190,7 +1198,7 @@
         label: `#${e.seq} 예문`,
         text: e.ex || e.shw,
         text2: '',
-        mp3: '',
+        mp3: e.em || e.hm || '',
         rowId: `vrow-${idx}`,
         lineId: `vex-${idx}`,
       }));
@@ -1211,11 +1219,11 @@
           <div class="v-left">
             <div class="v-line" id="vhw-${idx}">
               <button class="v-rep" data-hwloop="${idx}" aria-pressed="false" aria-label="${esc(e.shw)} 단어만 반복">단어</button>
-              <div class="v-head" data-hwloop="${idx}"><span class="v-seq">${seqStr}</span>${genderSpan(e.art, e.core, e.g)}${e.tail ? `<span class="v-tail">${esc(e.tail)}</span>` : ''}</div>
+              <div class="v-head" data-hwloop="${idx}"><span class="v-seq">${seqStr}</span>${genderSpan(e.art, e.core, e.g)}${e.tail ? `<span class="v-tail">${esc(e.tail)}</span>` : ''}${e.hm ? '<i class="mp3-dot" title="ElevenLabs v4 MP3"></i>' : ''}</div>
             </div>
             ${e.ex ? `<div class="v-line" id="vex-${idx}">
               <button class="v-rep" data-exloop="${idx}" aria-pressed="false" aria-label="예문만 반복">예문</button>
-              <div class="v-ex-de" data-exloop="${idx}">${esc(e.ex)}</div>
+              <div class="v-ex-de" data-exloop="${idx}">${esc(e.ex)}${e.em ? '<i class="mp3-dot" title="ElevenLabs v4 MP3"></i>' : ''}</div>
             </div>` : ''}
           </div>
           <div class="v-right">
@@ -1334,8 +1342,8 @@
       $('#dd-due').onclick = () => { state.deckDueOnly = !state.deckDueOnly; initDeck(); renderDeck(); };
       $('#dd-shuf').onclick = () => { initDeck(); renderDeck(); };
       const deckTracks = [
-        { id: `dk:${cur.id}:hw`, label: '카드 표제어', text: cur.shw, text2: '', mp3: '' },
-        ...(cur.ex ? [{ id: `dk:${cur.id}:ex`, label: '카드 예문', text: cur.ex, text2: '', mp3: '' }] : []),
+        { id: `dk:${cur.id}:hw`, label: '카드 표제어', text: cur.shw, text2: '', mp3: cur.hm || '' },
+        ...(cur.ex ? [{ id: `dk:${cur.id}:ex`, label: '카드 예문', text: cur.ex, text2: '', mp3: cur.em || '' }] : []),
       ];
       $('#dk-say-hw').onclick = () => loopSingleTrack(deckTracks, 0);
       if ($('#dk-say-ex')) $('#dk-say-ex').onclick = () => loopSingleTrack(deckTracks, 1);
@@ -1343,7 +1351,7 @@
         $('#dk-show').onclick = () => {
           state.deckShown = true;
           renderDeck();
-          if (state.deckDir === 'kd') speakNow(cur.shw);
+          if (state.deckDir === 'kd') speakNow(cur.shw, cur.hm || '');
         };
       }
       $$('[data-gr]').forEach(b => {
@@ -1369,7 +1377,8 @@
           state.deckShown = false;
           renderDeck();
           if (state.deckDir === 'dk' && state.deckQueue[state.deckIdx]) {
-            speakNow(state.deckQueue[state.deckIdx].shw);
+            const nxt = state.deckQueue[state.deckIdx];
+            speakNow(nxt.shw, nxt.hm || '');
           }
         };
       });
