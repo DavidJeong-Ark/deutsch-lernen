@@ -737,23 +737,53 @@ details.sec .in { padding: 4px 0 18px; }
 .v-row.bar-v { border-left-color: var(--ink); }
 .v-row.on { background: var(--hi-soft); }
 
-.v-left { min-width: 0; }
+.v-left { min-width: 0; display: grid; gap: 4px; }
+.v-line {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 2px 4px;
+  margin-left: -4px;
+  border-radius: 3px;
+  transition: background 0.12s ease;
+}
+.v-line.on { background: var(--hi); }
+.v-rep {
+  flex: none;
+  font: 600 11px/1 "IBM Plex Sans KR", sans-serif;
+  padding: 4px 7px;
+  border: 1px solid var(--ln);
+  color: var(--mu);
+  background: var(--bg);
+  border-radius: 2px;
+  white-space: nowrap;
+  position: relative;
+}
+.v-rep::after { content: ""; position: absolute; inset: -6px -4px; }
+.v-rep:hover { border-color: var(--on); color: var(--ink); }
+.v-rep[aria-pressed="true"] {
+  background: var(--on);
+  color: var(--oi);
+  border-color: var(--on);
+}
 .v-head {
   font: 400 18.5px/1.35 "Source Serif 4", Georgia, serif;
   cursor: pointer;
-  display: inline;
+  flex: 1;
+  min-width: 0;
 }
-.v-head:hover { background: var(--hi-soft); }
+.v-head:hover { text-decoration: underline dotted 1px; text-underline-offset: 3px; }
 .v-head .v-seq { font: 500 11.5px "IBM Plex Sans KR", sans-serif; color: var(--ph); margin-right: 6px; }
 .v-head .v-core { font-weight: 700; color: var(--ink); }
 .v-head .v-tail { font-size: 15px; color: var(--mu); }
 .v-ex-de {
   font: 400 15.5px/1.5 "Source Serif 4", Georgia, serif;
   color: var(--ink);
-  margin-top: 4px;
   cursor: pointer;
+  flex: 1;
+  min-width: 0;
 }
-.v-ex-de:hover { background: var(--hi-soft); }
+.v-ex-de:hover { text-decoration: underline dotted 1px; text-underline-offset: 3px; }
 
 .v-right {
   border-left: 1px dashed var(--ln);

@@ -315,8 +315,8 @@
   }
 
   function clearRowHighlights() {
-    $$('.drill-row.on, .qa-row.on, .v-row.on, .rsent.on').forEach(el => el.classList.remove('on'));
-    $$('.num[aria-pressed="true"]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    $$('.drill-row.on, .qa-row.on, .v-row.on, .v-line.on, .rsent.on').forEach(el => el.classList.remove('on'));
+    $$('.num[aria-pressed="true"], .v-rep[aria-pressed="true"]').forEach(b => b.setAttribute('aria-pressed', 'false'));
   }
 
   function paintPlayer(customTitle = null) {
@@ -326,7 +326,14 @@
     $('#p-play').setAttribute('aria-label', PL.on ? '멈춤' : '재생');
 
     clearRowHighlights();
-    if (cur && cur.rowId) {
+    if (cur && cur.lineId) {
+      const le = document.getElementById(cur.lineId);
+      if (le) {
+        if (PL.on || PL.mode === 'one') le.classList.add('on');
+        const rb = le.querySelector('.v-rep');
+        if (rb) rb.setAttribute('aria-pressed', String(PL.on && PL.mode === 'one'));
+      }
+    } else if (cur && cur.rowId) {
       const el = document.getElementById(cur.rowId);
       if (el) {
         if (PL.on || PL.mode === 'one') el.classList.add('on');
@@ -1162,12 +1169,30 @@
       const checkedCount = arr.filter(e => (S.vchk[e.id] || 0) >= 1).length;
 
       const tracks = slice.map((e, idx) => ({
-        id: e.id,
-        label: `#${e.seq} ${e.shw}`,
+        id: `${e.id}:both`,
+        label: `#${e.seq} 세트`,
         text: e.shw,
         text2: e.ex || '',
         mp3: '',
         rowId: `vrow-${idx}`,
+      }));
+      const wordTracks = slice.map((e, idx) => ({
+        id: `${e.id}:hw`,
+        label: `#${e.seq} 단어`,
+        text: e.shw,
+        text2: '',
+        mp3: '',
+        rowId: `vrow-${idx}`,
+        lineId: `vhw-${idx}`,
+      }));
+      const exTracks = slice.map((e, idx) => ({
+        id: `${e.id}:ex`,
+        label: `#${e.seq} 예문`,
+        text: e.ex || e.shw,
+        text2: '',
+        mp3: '',
+        rowId: `vrow-${idx}`,
+        lineId: `vex-${idx}`,
       }));
 
       let lastT = -1;
@@ -1182,10 +1207,16 @@
         const c = S.vchk[e.id] || 0;
         const seqStr = e.seq >= 1000 ? String(e.seq).padStart(4, '0') : String(e.seq).padStart(3, '0');
         return `${hdr}<div class="v-row ${barCls}" id="vrow-${idx}">
-          <button class="num" data-vloop="${idx}" aria-pressed="false" aria-label="${esc(e.shw)} 반복 듣기">${idx + 1}</button>
+          <button class="num" data-vloop="${idx}" aria-pressed="false" aria-label="${esc(e.shw)} 단어와 예문 함께 반복">${idx + 1}</button>
           <div class="v-left">
-            <div class="v-head" data-vsay="${esc(e.shw)}"><span class="v-seq">${seqStr}</span>${genderSpan(e.art, e.core, e.g)}${e.tail ? `<span class="v-tail">${esc(e.tail)}</span>` : ''}</div>
-            ${e.ex ? `<div class="v-ex-de" data-vsay="${esc(e.ex)}">${esc(e.ex)}</div>` : ''}
+            <div class="v-line" id="vhw-${idx}">
+              <button class="v-rep" data-hwloop="${idx}" aria-pressed="false" aria-label="${esc(e.shw)} 단어만 반복">단어</button>
+              <div class="v-head" data-hwloop="${idx}"><span class="v-seq">${seqStr}</span>${genderSpan(e.art, e.core, e.g)}${e.tail ? `<span class="v-tail">${esc(e.tail)}</span>` : ''}</div>
+            </div>
+            ${e.ex ? `<div class="v-line" id="vex-${idx}">
+              <button class="v-rep" data-exloop="${idx}" aria-pressed="false" aria-label="예문만 반복">예문</button>
+              <div class="v-ex-de" data-exloop="${idx}">${esc(e.ex)}</div>
+            </div>` : ''}
           </div>
           <div class="v-right">
             <div class="v-rtop">
@@ -1208,7 +1239,7 @@
       $('#v-body').innerHTML = `
         <div class="v-count-bar">
           <span>표시 중 <b>${fmtNum(arr.length)}</b>단어 · 체크 완료 <b>${fmtNum(checkedCount)}</b></span>
-          <span>번호를 누르면 표제어·예문 반복 · 단어/예문 클릭 시 즉시 발음</span>
+          <span><b>단어</b>·<b>예문</b> 클릭=각각 따로 반복 · <b>번호</b>=세트 반복 (다시 누르면 정지)</span>
         </div>
         ${rowsHtml || '<p class="lead">조건에 맞는 단어가 없습니다.</p>'}
         ${pagerHtml}
@@ -1222,8 +1253,11 @@
       $$('[data-vloop]', $('#v-body')).forEach(b => {
         b.onclick = () => loopSingleTrack(tracks, +b.dataset.vloop);
       });
-      $$('[data-vsay]', $('#v-body')).forEach(el => {
-        el.onclick = () => speakNow(el.dataset.vsay);
+      $$('[data-hwloop]', $('#v-body')).forEach(el => {
+        el.onclick = () => loopSingleTrack(wordTracks, +el.dataset.hwloop);
+      });
+      $$('[data-exloop]', $('#v-body')).forEach(el => {
+        el.onclick = () => loopSingleTrack(exTracks, +el.dataset.exloop);
       });
       $$('[data-peek]', $('#v-body')).forEach(el => {
         el.onclick = () => {
@@ -1281,8 +1315,8 @@
           <div class="deck-meta">${state.deckIdx + 1} / ${q.length} · ${esc(th ? th.full : '')} · ${boxLbl}</div>
           ${frontHtml}
           <div class="btns" style="padding:6px 0 0">
-            <button class="btn sm" id="dk-say-hw">표제어 듣기</button>
-            ${cur.ex ? '<button class="btn sm" id="dk-say-ex">예문 듣기</button>' : ''}
+            <button class="btn sm" id="dk-say-hw">표제어 반복</button>
+            ${cur.ex ? '<button class="btn sm" id="dk-say-ex">예문 반복</button>' : ''}
           </div>
           ${backHtml}
           ${!state.deckShown ? '<div class="btns"><button class="btn go" id="dk-show">뜻 · 예문 보기</button></div>' : ''}
@@ -1299,8 +1333,12 @@
       $('#dd-kd').onclick = () => { state.deckDir = 'kd'; state.deckShown = false; renderDeck(); };
       $('#dd-due').onclick = () => { state.deckDueOnly = !state.deckDueOnly; initDeck(); renderDeck(); };
       $('#dd-shuf').onclick = () => { initDeck(); renderDeck(); };
-      $('#dk-say-hw').onclick = () => speakNow(cur.shw);
-      if ($('#dk-say-ex')) $('#dk-say-ex').onclick = () => speakNow(cur.ex);
+      const deckTracks = [
+        { id: `dk:${cur.id}:hw`, label: '카드 표제어', text: cur.shw, text2: '', mp3: '' },
+        ...(cur.ex ? [{ id: `dk:${cur.id}:ex`, label: '카드 예문', text: cur.ex, text2: '', mp3: '' }] : []),
+      ];
+      $('#dk-say-hw').onclick = () => loopSingleTrack(deckTracks, 0);
+      if ($('#dk-say-ex')) $('#dk-say-ex').onclick = () => loopSingleTrack(deckTracks, 1);
       if ($('#dk-show')) {
         $('#dk-show').onclick = () => {
           state.deckShown = true;
