@@ -1060,6 +1060,23 @@
       deckQueue: [],
       deckIdx: 0,
       deckShown: false,
+      deckSynOpen: false,
+      allSynOpen: false,
+    };
+    const hasSyn = D.entries.some(e => e.syn && e.syn.c && e.syn.c.length);
+    const VERB_ROLE_RE = /동사|분사|원형|전철|명령형/;
+    const renderSynInner = syn => {
+      if (!syn || !syn.c || !syn.c.length) return '';
+      const chunks = syn.c.map(ch => `
+        <div class="syn-c">
+          <span class="syn-r">${esc(ch[0])}</span>
+          <button class="syn-de ${VERB_ROLE_RE.test(ch[0]) ? 'is-v' : ''}" data-synsay="${esc(ch[1])}" title="클릭해서 이 구문 듣기">${esc(ch[1])}</button>
+          <span class="syn-ko">${esc(ch[2])}</span>
+          ${ch[3] ? `<span class="syn-voc">${esc(ch[3])}</span>` : ''}
+        </div>
+      `).join('');
+      const note = syn.n ? `<div class="syn-note"><b>구문 포인트</b> · ${esc(syn.n)}</div>` : '';
+      return `<div class="syn-chunks">${chunks}</div>${note}`;
     };
 
     function getFiltered() {
@@ -1136,6 +1153,7 @@
           <div class="tg" style="padding:0">
             <button data-h="vko">뜻 보이기 (끄면 가림막)</button>
             <button data-h="veko">예문 해석</button>
+            ${hasSyn ? `<button id="v-syn-all" aria-pressed="${state.allSynOpen}">구문 모두 펼치기</button>` : ''}
             <button class="btn go sm" id="v-play-cur" style="margin-left:auto">현재 화면 연속 따라 읽기</button>
           </div>` : ''}
         </div>
@@ -1157,6 +1175,18 @@
       });
       $('#v-q').oninput = e => { state.q = e.target.value; state.page = 0; renderBody(); };
       $('#v-flt').onchange = e => { state.filter = e.target.value; state.page = 0; if (state.view === 'deck') initDeck(); renderBody(); };
+      if ($('#v-syn-all')) {
+        $('#v-syn-all').onclick = () => {
+          state.allSynOpen = !state.allSynOpen;
+          $('#v-syn-all').setAttribute('aria-pressed', String(state.allSynOpen));
+          $('#v-syn-all').textContent = state.allSynOpen ? '구문 모두 접기' : '구문 모두 펼치기';
+          $$('.v-syn-btn', $('#v-body')).forEach(b => {
+            const panel = $(`#vsyn-${b.dataset.synidx}`);
+            b.setAttribute('aria-expanded', String(state.allSynOpen));
+            if (panel) panel.hidden = !state.allSynOpen;
+          });
+        };
+      }
 
       bindToggles();
       renderBody();
@@ -1236,6 +1266,7 @@
             ${e.ex ? `<div class="v-line" id="vex-${idx}">
               <button class="v-rep" data-exloop="${idx}" aria-pressed="false" aria-label="예문만 반복">예문</button>
               <div class="v-ex-de" data-exloop="${idx}">${esc(e.ex)}${e.em ? '<i class="mp3-dot" title="ElevenLabs v4 MP3"></i>' : ''}</div>
+              ${e.syn ? `<button class="v-syn-btn" data-synidx="${idx}" aria-expanded="${state.allSynOpen}" aria-controls="vsyn-${idx}">구문</button>` : ''}
             </div>` : ''}
           </div>
           <div class="v-right">
@@ -1245,6 +1276,7 @@
             </div>
             ${e.eko ? `<div class="v-ex-ko">${esc(e.eko)}</div>` : ''}
           </div>
+          ${e.syn ? `<div class="v-syn" id="vsyn-${idx}"${state.allSynOpen ? '' : ' hidden'}>${renderSynInner(e.syn)}</div>` : ''}
         </div>`;
       }).join('');
 
@@ -1278,6 +1310,18 @@
       });
       $$('[data-exloop]', $('#v-body')).forEach(el => {
         el.onclick = () => loopSingleTrack(exTracks, +el.dataset.exloop);
+      });
+      $$('.v-syn-btn', $('#v-body')).forEach(b => {
+        b.onclick = () => {
+          const panel = $(`#vsyn-${b.dataset.synidx}`);
+          if (!panel) return;
+          const open = panel.hidden;
+          panel.hidden = !open;
+          b.setAttribute('aria-expanded', String(open));
+        };
+      });
+      $$('[data-synsay]', $('#v-body')).forEach(b => {
+        b.onclick = () => speakNow(b.dataset.synsay);
       });
       $$('[data-peek]', $('#v-body')).forEach(el => {
         el.onclick = () => {
@@ -1322,6 +1366,7 @@
         <div class="deck-ans">${state.deckDir === 'dk' ? esc(cur.ko) : `${genderSpan(cur.art, cur.core, cur.g)}${cur.tail ? ` <span class="deck-tail">${esc(cur.tail)}</span>` : ''}`}</div>
         ${cur.ex ? `<div class="deck-ex">${esc(cur.ex)}</div>` : ''}
         ${cur.eko ? `<div class="deck-eko">${esc(cur.eko)}</div>` : ''}
+        ${cur.syn ? `<div class="btns" style="padding:4px 0 0"><button class="btn sm" id="dk-syn-btn" aria-expanded="${state.deckSynOpen}">${state.deckSynOpen ? '구문 분석 접기' : '예문 구문 분석 보기'}</button></div><div class="deck-syn" id="dk-syn-box"${state.deckSynOpen ? '' : ' hidden'}>${renderSynInner(cur.syn)}</div>` : ''}
       ` : '';
 
       $('#v-body').innerHTML = `
@@ -1362,9 +1407,20 @@
       if ($('#dk-show')) {
         $('#dk-show').onclick = () => {
           state.deckShown = true;
+          state.deckSynOpen = false;
           renderDeck();
           if (state.deckDir === 'kd') speakNow(cur.shw, cur.hm || '');
         };
+      }
+      if ($('#dk-syn-btn')) {
+        $('#dk-syn-btn').onclick = () => {
+          state.deckSynOpen = !state.deckSynOpen;
+          const box = $('#dk-syn-box');
+          if (box) box.hidden = !state.deckSynOpen;
+          $('#dk-syn-btn').setAttribute('aria-expanded', String(state.deckSynOpen));
+          $('#dk-syn-btn').textContent = state.deckSynOpen ? '구문 분석 접기' : '예문 구문 분석 보기';
+        };
+        $$('[data-synsay]', $('#dk-syn-box')).forEach(b => { b.onclick = () => speakNow(b.dataset.synsay); });
       }
       $$('[data-gr]').forEach(b => {
         b.onclick = () => {
@@ -1387,6 +1443,7 @@
           save();
           state.deckIdx++;
           state.deckShown = false;
+          state.deckSynOpen = false;
           renderDeck();
           if (state.deckDir === 'dk' && state.deckQueue[state.deckIdx]) {
             const nxt = state.deckQueue[state.deckIdx];
