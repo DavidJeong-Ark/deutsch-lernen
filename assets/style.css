@@ -486,10 +486,13 @@ svg { fill: currentColor; display: block; }
   transition: background 0.12s ease;
 }
 .drill-row.on { background: var(--hi-soft); }
+.drill-top { display: flex; align-items: baseline; gap: 8px; }
 .drill-de {
   font: 400 clamp(18px, 4vw, 20.5px)/1.48 "Source Serif 4", Georgia, serif;
   color: var(--ink);
   cursor: pointer;
+  flex: 1;
+  min-width: 0;
 }
 .drill-de .st-b { font-weight: 700; }
 .drill-de .sl { color: var(--M); font-family: "IBM Plex Sans KR", sans-serif; font-size: 15px; font-weight: 600; }

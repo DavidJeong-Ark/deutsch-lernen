@@ -532,6 +532,21 @@
     msgEl.textContent = '녹음 중… 소리 내어 읽고 끝나면 버튼을 누르세요.';
   }
 
+  const VERB_ROLE_RE = /동사|분사|원형|전철|명령형/;
+  function renderSynInner(syn) {
+    if (!syn || !syn.c || !syn.c.length) return '';
+    const chunks = syn.c.map(ch => `
+      <div class="syn-c">
+        <span class="syn-r">${esc(ch[0])}</span>
+        <button class="syn-de ${VERB_ROLE_RE.test(ch[0]) ? 'is-v' : ''}" data-synsay="${esc(ch[1])}" title="클릭해서 이 구문 듣기">${esc(ch[1])}</button>
+        <span class="syn-ko">${esc(ch[2])}</span>
+        ${ch[3] ? `<span class="syn-voc">${esc(ch[3])}</span>` : ''}
+      </div>
+    `).join('');
+    const note = syn.n ? `<div class="syn-note"><b>구문 포인트</b> · ${esc(syn.n)}</div>` : '';
+    return `<div class="syn-chunks">${chunks}</div>${note}`;
+  }
+
   /* ── Visibility Toggle Helper ── */
   function applyHides() {
     const m = $('#main');
@@ -735,12 +750,15 @@
     if (D.grad_questions?.length) jumpHtml += `<a href="#sec-grad">졸업 테스트</a>`;
 
     // Global display toggles
+    const hasPatSyn = D.patterns.some(p => p.drills.some(d => d.syn && d.syn.c && d.syn.c.length));
+    let patSynAllOpen = false;
     const toggleHtml = `
       <div class="tg">
         <button data-h="ko">한국어 해석</button>
         ${D.has_phonetics ? '<button data-h="ipa">IPA 발음기호</button><button data-h="ph">한글 발음</button>' : ''}
         <button data-h="sl">끊어읽기 /</button>
         <button data-h="st">강세 굵게</button>
+        ${hasPatSyn ? '<button id="p-syn-all" aria-pressed="false">구문 모두 펼치기</button>' : ''}
       </div>
     `;
 
@@ -844,12 +862,16 @@
         <div class="drill-row" id="row-${d.id}">
           <button class="num" data-pat-loop="${p.id}" data-idx="${idx}" aria-pressed="false" aria-label="${d.n}번 문장 반복">${d.n}</button>
           <div>
-            <div class="drill-de" data-say="${esc(d.spoken)}" data-mp3="${esc(d.mp3)}">${d.de_html}${d.mp3 ? '<i class="mp3-dot" title="원어민 MP3"></i>' : ''}</div>
+            <div class="drill-top">
+              <div class="drill-de" data-say="${esc(d.spoken)}" data-mp3="${esc(d.mp3)}">${d.de_html}${d.mp3 ? '<i class="mp3-dot" title="원어민 MP3"></i>' : ''}</div>
+              ${d.syn ? `<button class="v-syn-btn" data-psyn="${d.id}" aria-expanded="false" aria-controls="psyn-${d.id}">구문</button>` : ''}
+            </div>
             <div class="drill-sub">
               ${d.ko ? `<span class="drill-ko">${esc(d.ko)}</span>` : ''}
               ${d.ph ? `<span class="drill-ph">[${esc(d.ph)}]</span>` : ''}
             </div>
           </div>
+          ${d.syn ? `<div class="v-syn" id="psyn-${d.id}" hidden>${renderSynInner(d.syn)}</div>` : ''}
         </div>
       `).join('');
 
@@ -954,6 +976,30 @@
     $$('[data-say]').forEach(el => {
       el.onclick = () => speakNow(el.dataset.say, el.dataset.mp3 || '');
     });
+    $$('[data-psyn]').forEach(b => {
+      b.onclick = () => {
+        const panel = $(`#psyn-${b.dataset.psyn}`);
+        if (!panel) return;
+        const open = panel.hidden;
+        panel.hidden = !open;
+        b.setAttribute('aria-expanded', String(open));
+      };
+    });
+    $$('[data-synsay]').forEach(b => {
+      b.onclick = () => speakNow(b.dataset.synsay);
+    });
+    if ($('#p-syn-all')) {
+      $('#p-syn-all').onclick = () => {
+        patSynAllOpen = !patSynAllOpen;
+        $('#p-syn-all').setAttribute('aria-pressed', String(patSynAllOpen));
+        $('#p-syn-all').textContent = patSynAllOpen ? '구문 모두 접기' : '구문 모두 펼치기';
+        $$('[data-psyn]').forEach(b => {
+          const panel = $(`#psyn-${b.dataset.psyn}`);
+          b.setAttribute('aria-expanded', String(patSynAllOpen));
+          if (panel) panel.hidden = !patSynAllOpen;
+        });
+      };
+    }
 
     // Click numbered drill button -> loop THAT exact sentence!
     $$('[data-pat-loop]').forEach(b => {
@@ -1064,20 +1110,6 @@
       allSynOpen: false,
     };
     const hasSyn = D.entries.some(e => e.syn && e.syn.c && e.syn.c.length);
-    const VERB_ROLE_RE = /동사|분사|원형|전철|명령형/;
-    const renderSynInner = syn => {
-      if (!syn || !syn.c || !syn.c.length) return '';
-      const chunks = syn.c.map(ch => `
-        <div class="syn-c">
-          <span class="syn-r">${esc(ch[0])}</span>
-          <button class="syn-de ${VERB_ROLE_RE.test(ch[0]) ? 'is-v' : ''}" data-synsay="${esc(ch[1])}" title="클릭해서 이 구문 듣기">${esc(ch[1])}</button>
-          <span class="syn-ko">${esc(ch[2])}</span>
-          ${ch[3] ? `<span class="syn-voc">${esc(ch[3])}</span>` : ''}
-        </div>
-      `).join('');
-      const note = syn.n ? `<div class="syn-note"><b>구문 포인트</b> · ${esc(syn.n)}</div>` : '';
-      return `<div class="syn-chunks">${chunks}</div>${note}`;
-    };
 
     function getFiltered() {
       let arr = D.entries;
