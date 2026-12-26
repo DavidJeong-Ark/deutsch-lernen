@@ -152,15 +152,23 @@
         resolve({ ok: ok && myTok === tok, dur });
       };
       if (mp3) {
-        au.src = mp3;
-        au.defaultPlaybackRate = rate;
-        au.playbackRate = rate;
-        au.preservesPitch = true;
-        au.webkitPreservesPitch = true;
-        au.onended = () => done(true);
-        au.onerror = () => done(false);
-        const pr = au.play();
-        if (pr && pr.catch) pr.catch(() => done(false));
+        const tryPlay = (src, retried) => {
+          au.src = src;
+          au.defaultPlaybackRate = rate;
+          au.playbackRate = rate;
+          au.preservesPitch = true;
+          au.webkitPreservesPitch = true;
+          au.onended = () => done(true);
+          au.onerror = () => {
+            if (!retried && /\/(hw|ex)\//.test(src)) {
+              return tryPlay(src.replace(/\/(hw|ex)\//, '/$1_'), true);
+            }
+            done(false);
+          };
+          const pr = au.play();
+          if (pr && pr.catch) pr.catch(() => done(false));
+        };
+        tryPlay(mp3, false);
         return;
       }
       const sp = cleanSpeak(text);
