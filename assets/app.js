@@ -631,6 +631,17 @@
         <div class="s4"><b>${fmtNum(dueCnt)}</b><span>오늘 SRS 복습 카드</span></div>
       </div>
 
+      <h2>첫걸음 문법 <small style="font-size:14px;color:var(--mu);font-weight:400">· 완전 초급 24과 · 음원 1,074개</small></h2>
+      <p class="lead">알파벳 소리부터 기초 문법까지. 설명, 표, 낱말, 문장을 눌러 듣고 따라 말한 뒤 빈칸을 채웁니다.</p>
+      <ul class="book-list"><li><a href="erste-grammatik.html">
+        <span class="bno">첫</span>
+        <div>
+          <div class="btitle">독일어 첫 문법</div>
+          <div class="bsub">Erste Grammatik · Laute &amp; 24 Lektionen</div>
+        </div>
+        <div class="bmeta">소리 4과 · 문법 24과 · 음원 1,074개</div>
+      </a></li></ul>
+
       <h2>낭독 패턴 시리즈 <small style="font-size:14px;color:var(--mu);font-weight:400">· 4권 70패턴 · 원어민 MP3 ${fmtNum(CAT.patterns.reduce((s, b) => s + (b.mp3_count || 0), 0))}곡</small></h2>
       <p class="lead">번호 버튼을 누르면 그 문장만 원하는 속도(0.50~1.50배)와 간격으로 무한 반복합니다. 입에 붙을 때까지 듣고 따라 읽으세요.</p>
       <div class="btns"><a class="btn go" href="roadmap.html">70패턴 전체 로드맵 · 체크표 보기</a><a class="btn" href="vol0-starter.html">0권 발음 · 첫 10패턴 시작</a></div>
